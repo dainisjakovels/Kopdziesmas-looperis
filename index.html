@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kopdziesmas looperis</title>
+<meta name="claude:search" content="Vienkāršs looperis grupas nodarbībām: seši lieli krāsaini celiņi, kuros pēc kārtas ieraksta skaņas no mikrofona un tās atkārtojas sinhroni. Ir atskaite, metronoms, aizkaves kalibrēšana un visas dziesmas ierakstīšana WAV failā. Līdzīgs loop pedālim vai loop station.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#17161c;--pan:#24222b;--ink:#f6f3ea;--mut:#a9a5b4;--red:#ff3b3b;--yel:#ffc83d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,.big{font-family:'Baloo 2',Nunito,system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--pan);cursor:pointer;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button:disabled,input:disabled{opacity:.4;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px max(2vw,16px)}
+h1{margin:0;font-size:clamp(26px,3.4vw,40px);line-height:1.05;font-weight:800}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}
+#play{background:var(--ink);color:var(--bg);min-width:150px}
+#songBtn{background:var(--red);color:#fff;min-width:190px}
+#songBtn.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+#beats{display:flex;gap:6px;padding:0 max(2vw,16px) 10px}
+#beats i{flex:1;height:16px;border-radius:8px;background:var(--pan);transition:background .06s}
+#beats i.bar{height:22px;margin-top:-3px}
+#beats i.on{background:var(--yel)}
+</style>
+<header>
+  <h1>Kopdziesmas looperis</h1>
+  <div class="ctl">
+    <button id="undo" title="Atsaukt pēdējo ierakstu vai dzēšanu">↶ Atsaukt</button>
+    <button id="play">▶ Atskaņot</button>
+    <button id="songBtn">● Ierakstīt dziesmu</button>
+  </div>
+</header>
+<div id="beats" aria-hidden="true"></div>
+
+<style>
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;padding:6px max(2vw,16px) 16px}
+.tile{--c:#888;position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:clamp(150px,27vh,280px);padding:16px;border-radius:22px;border:4px dashed color-mix(in srgb,var(--c) 70%,transparent);background:color-mix(in srgb,var(--c) 14%,var(--bg));cursor:pointer;user-select:none;overflow:hidden}
+.tile .nm{width:100%;background:transparent;border:0;border-bottom:2px solid transparent;font:800 clamp(24px,2.8vw,36px)/1.05 'Baloo 2',Nunito,sans-serif;padding:2px 0}
+.tile .nm:hover,.tile .nm:focus{border-bottom-color:currentColor}
+.tile .st{font-weight:700;font-size:17px}
+.tile .key{position:absolute;right:16px;bottom:44px;font:800 42px/1 'Baloo 2',sans-serif;opacity:.25}
+.tile .pb{height:12px;border-radius:6px;background:rgba(0,0,0,.25);overflow:hidden}
+.tile .pb i{display:block;height:100%;width:0;background:currentColor}
+.tile .x{position:absolute;top:12px;right:12px;min-height:40px;padding:0 12px;background:rgba(0,0,0,.28);color:inherit;display:none}
+.tile.play .x,.tile.muted .x{display:block}
+.tile.play .nm,.tile.muted .nm{padding-right:96px}
+.tile.play{border-style:solid;border-color:var(--c);background:var(--c);color:#17161c}
+.tile.muted{border-style:solid;border-color:#55525e;background:repeating-linear-gradient(135deg,#2a2830 0 14px,#24222b 14px 28px);color:var(--mut)}
+.tile.armed{border-style:solid;border-color:var(--c);animation:pulse .5s infinite}
+.tile.rec{border-style:solid;border-color:var(--red);background:var(--red);color:#fff}
+.tile.proc{border-style:solid;border-color:var(--c)}
+@media(max-width:600px){#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{min-height:130px;padding:12px;border-radius:16px}.tile .nm{font-size:22px}.tile .st{font-size:14px}.tile .key{display:none}.tile .x{top:auto;bottom:30px;right:8px;min-height:36px;padding:0 10px}.tile.play .nm,.tile.muted .nm{padding-right:0}header .ctl{margin-left:0;width:100%}header .ctl button{flex:1;min-width:0;padding:0 8px}}
+</style>
+<main id="grid"></main>
+
+<style>
+#cd{position:fixed;inset:0;display:none;place-items:center;pointer-events:none;z-index:5}
+#cd div{font:800 min(42vh,60vw)/1 'Baloo 2',sans-serif;color:var(--yel);text-shadow:0 8px 40px rgba(0,0,0,.6)}
+#cd small{display:block;text-align:center;font-size:min(6vh,7vw)}
+</style>
+<div id="cd" aria-live="assertive"><div><span id="cdN"></span><small id="cdT"></small></div></div>
+
+<style>
+#set{margin:0 max(2vw,16px) 14px;padding:14px 16px;border-radius:16px;background:var(--pan)}
+#set summary{cursor:pointer;font-weight:700;min-height:28px}
+.row{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:end;margin-top:12px}
+.row label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.row input[type=number],.row select{min-height:44px;font-size:16px;padding:0 10px;border-radius:10px;border:1px solid #444150;background:var(--bg);width:96px}
+.row select{width:auto}
+.seg{display:flex;gap:4px}
+.seg button{min-width:48px;padding:0 10px;background:var(--bg);border:1px solid #444150}
+.seg button.sel{background:var(--ink);color:var(--bg)}
+#meter{width:140px;height:14px;border-radius:7px;background:var(--bg);overflow:hidden;margin-bottom:15px}
+#meter i{display:block;height:100%;width:0;background:#3ddc97}
+.hint{font-size:14px;color:var(--mut);margin:10px 0 0}
+#msg{min-height:24px;font-weight:700;color:var(--yel);margin:8px 0 0}
+</style>
+<details id="set" open>
+  <summary>Iestatījumi un mikrofons</summary>
+  <div class="row">
+    <label>Temps (BPM)<span class="seg"><button id="bm" aria-label="Lēnāk">−</button><input id="bpm" type="number" min="50" max="180" step="1"><button id="bp" aria-label="Ātrāk">+</button></span></label>
+    <label>Loopa garums (taktis)<span class="seg" id="bars"><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button></span></label>
+    <label>Metronoms<select id="metro"><option value="count">Tikai atskaitē</option><option value="always">Vienmēr</option><option value="off">Izslēgts</option></select></label>
+    <label>Aizkave (ms)<span class="seg"><input id="lat" type="number" min="0" max="600" step="1"><button id="calBtn">Kalibrēt</button></span></label>
+    <label>Mikrofona jutība<input id="mg" type="range" min="0.5" max="4" step="0.1" style="width:140px;min-height:44px"></label>
+    <label>Skaņas līmenis<span id="meter"><i></i></span></label>
+    <label style="flex-direction:row;align-items:center;gap:8px;min-height:44px"><input id="aec" type="checkbox" style="width:22px;height:22px">Atbalss slāpēšana</label>
+    <button id="fs">Pilnekrāns</button>
+    <button id="clr">Notīrīt visu</button>
+  </div>
+  <p class="hint" id="lockHint">Tempu un loopa garumu var mainīt tikai tad, kad visi celiņi ir tukši.</p>
+  <p class="hint">Taustiņi: <b>1–6</b> spiež celiņus, <b>atstarpe</b> atskaņo vai aptur. Pirms nodarbības spiediet “Kalibrēt”, kad telpā ir klusums.</p>
+  <p id="msg" aria-live="polite"></p>
+</details>
+
+<style>
+#recs{margin:0 max(2vw,16px) 24px}
+#recs h2{font:800 22px/1.1 'Baloo 2',sans-serif;margin:0 0 8px}
+#recs li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 0;border-top:1px solid #333}
+#recs ul{list-style:none;margin:0;padding:0}
+#recs a{color:var(--yel);font-weight:700}
+#recs audio{max-width:100%}
+</style>
+<section id="recs" hidden><h2>Ierakstītās dziesmas</h2><ul id="recList"></ul></section>
+
+<style>
+#start{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgba(23,22,28,.94);padding:20px}
+#start div{max-width:520px;text-align:center}
+#start h2{font:800 clamp(30px,5vw,48px)/1.05 'Baloo 2',sans-serif;margin:0 0 12px}
+#start button{background:var(--yel);color:#17161c;font-size:22px;min-height:64px;padding:0 40px;margin-top:16px}
+#startErr{color:#ff8a8a;font-weight:700}
+</style>
+<div id="start"><div>
+  <h2>Kopdziesmas looperis</h2>
+  <p>Pārlūks lūgs atļauju izmantot mikrofonu. Labāk lietot Chrome vai Edge datorā ar skaļruņiem, kas pieslēgti ar vadu.</p>
+  <button id="go">Sākt</button>
+  <p id="startErr"></p>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const NAMES=['Ritms','Bass','Efekti','Melodija','Teksts','Brīvais'];
+const COLS=['#ff5a4e','#ffc83d','#3db5ff','#3ddc97','#ff7ac6','#ff9a3d'];
+const store={get(k,d){try{const v=localStorage.getItem('kl_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('kl_'+k,JSON.stringify(v))}catch(e){}}};
+
+const S={bpm:store.get('bpm',90),bars:store.get('bars',2),metro:store.get('metro','count'),latMs:store.get('latMs',null),mg:store.get('mg',1.5),aec:store.get('aec',false),running:false,t0:0,nextBeat:0,beatN:0};
+const T=NAMES.map((n,i)=>({name:store.get('name'+i,n),col:COLS[i],buf:null,src:null,gain:null,muted:false}));
+let ctx=null,sr=48000,micStream=null,micSrc=null,micGain,micCap,mixCap,master,analyser;
+let job=null,calib=null,song=null;const hist=[];
+
+const beat=()=>60/S.bpm;
+const loopF=()=>Math.round(S.bars*4*beat()*sr);
+const L=()=>loopF()/sr;
+const msg=t=>{$('#msg').textContent=t};
+
+/* --- tiles --- */
+$('#grid').innerHTML=T.map((t,i)=>`<div class="tile" data-i="${i}" style="--c:${t.col}">
+<input class="nm" id="nm${i}" aria-label="Celiņa ${i+1} nosaukums">
+<button class="x" id="x${i}">✕ Dzēst</button>
+<span class="key">${i+1}</span>
+<div><div class="st" id="st${i}"></div><div class="pb"><i id="pb${i}"></i></div></div></div>`).join('');
+const tiles=[...document.querySelectorAll('.tile')];
+T.forEach((t,i)=>{const n=$('#nm'+i);n.value=t.name;n.addEventListener('input',()=>{t.name=n.value;store.set('name'+i,n.value)})});
+tiles.forEach((el,i)=>el.addEventListener('click',e=>{if(e.target.closest('input,.x'))return;tap(i)}));
+T.forEach((t,i)=>{const x=$('#x'+i);x.addEventListener('click',()=>{
+  if(x.dataset.c){delete x.dataset.c;x.textContent='✕ Dzēst';hist.push({i,buf:t.buf,muted:t.muted});stopTrack(t);t.buf=null;t.muted=false;draw();}
+  else{x.dataset.c=1;x.textContent='Dzēst?';setTimeout(()=>{delete x.dataset.c;x.textContent='✕ Dzēst'},2500)}})});
+
+/* --- settings --- */
+$('#bpm').value=S.bpm;$('#metro').value=S.metro;$('#mg').value=S.mg;$('#aec').checked=S.aec;
+const setBpm=v=>{S.bpm=Math.max(50,Math.min(180,Math.round(v)||90));$('#bpm').value=S.bpm;store.set('bpm',S.bpm);if(S.running)stop();draw()};
+$('#bpm').addEventListener('change',e=>setBpm(+e.target.value));
+$('#bm').addEventListener('click',()=>setBpm(S.bpm-5));
+$('#bp').addEventListener('click',()=>setBpm(S.bpm+5));
+document.querySelectorAll('#bars button').forEach(b=>b.addEventListener('click',()=>{S.bars=+b.dataset.v;store.set('bars',S.bars);if(S.running)stop();draw()}));
+$('#metro').addEventListener('change',e=>{S.metro=e.target.value;store.set('metro',S.metro)});
+$('#lat').addEventListener('change',e=>{S.latMs=Math.max(0,Math.min(600,Math.round(+e.target.value)||0));store.set('latMs',S.latMs);draw()});
+$('#mg').addEventListener('input',e=>{S.mg=+e.target.value;store.set('mg',S.mg);if(micGain)micGain.gain.value=S.mg});
+$('#aec').addEventListener('change',async e=>{S.aec=e.target.checked;store.set('aec',S.aec);if(ctx){try{await openMic();msg('Mikrofons pārslēgts.')}catch(err){msg('Neizdevās pārslēgt mikrofonu.')}}});
+$('#calBtn').addEventListener('click',calibrate);
+$('#fs').addEventListener('click',()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}});
+$('#clr').addEventListener('click',()=>{const b=$('#clr');
+  if(b.dataset.c){delete b.dataset.c;b.textContent='Notīrīt visu';hist.push({all:T.map(t=>({buf:t.buf,muted:t.muted}))});stop();T.forEach(t=>{t.buf=null;t.muted=false});draw();msg('Visi celiņi notīrīti. Var atsaukt.')}
+  else{b.dataset.c=1;b.textContent='Tiešām notīrīt?';setTimeout(()=>{delete b.dataset.c;b.textContent='Notīrīt visu'},2500)}});
+$('#undo').addEventListener('click',()=>{const h=hist.pop();if(!h){msg('Nav ko atsaukt.');return}
+  if(h.all)h.all.forEach((s,i)=>{T[i].buf=s.buf;T[i].muted=s.muted});else{T[h.i].buf=h.buf;T[h.i].muted=!!h.muted}
+  if(S.running)T.forEach(t=>startTrack(t));draw();msg('Atsaukts.')});
+$('#play').addEventListener('click',togglePlay);
+$('#songBtn').addEventListener('click',songToggle);
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,select,textarea'))return;
+  if(e.key>='1'&&e.key<='6'){tap(+e.key-1);e.preventDefault()}else if(e.key===' '){togglePlay();e.preventDefault()}});
+
+/* --- audio setup --- */
+$('#go').addEventListener('click',async()=>{
+  try{
+    if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw {name:'Insecure'};
+    if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});sr=ctx.sampleRate;
+    const mk=await capMaker();
+    const sink=ctx.createGain();sink.gain.value=0;sink.connect(ctx.destination);
+    micGain=ctx.createGain();micGain.gain.value=S.mg;
+    micCap=mk(d=>onMic(d));micGain.connect(micCap);micCap.connect(sink);
+    analyser=ctx.createAnalyser();analyser.fftSize=1024;micGain.connect(analyser);
+    master=ctx.createGain();master.gain.value=0.8;master.connect(ctx.destination);
+    mixCap=mk(d=>{if(song)song.chunks.push(d)});master.connect(mixCap);mixCap.connect(sink);}
+    await openMic();await ctx.resume();
+    if(S.latMs==null){S.latMs=Math.round(((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000)+15;S.latGuess=true}
+    $('#start').remove();draw();setInterval(sched,25);requestAnimationFrame(frame);
+    msg(S.latGuess?'Aizkave vēl nav kalibrēta. Spiediet “Kalibrēt”.':'Gatavs! Spied uz celiņa, lai ierakstītu.');
+  }catch(err){
+    const n=err&&err.name||'',E={
+      Insecure:'Šeit pārlūks neļauj izmantot mikrofonu. Telefonā lejupielādētu failu šādi atvērt nevar. Datorā ievelciet failu Chrome vai Edge logā (adrese sāksies ar file:///).',
+      NotAllowedError:'Mikrofona atļauja ir bloķēta. Adreses joslas kreisajā pusē spiediet ikonu → Mikrofons → Atļaut, tad pārlādējiet lapu (F5). Ja nelīdz, pārbaudiet datora iestatījumus: Windows — Iestatījumi → Konfidencialitāte un drošība → Mikrofons (atļaut darbvirsmas lietotnēm); Mac — System Settings → Privacy & Security → Microphone → Chrome.',
+      NotFoundError:'Dators neatrod nevienu mikrofonu. Pieslēdziet mikrofonu vai austiņas ar mikrofonu un mēģiniet vēlreiz.',
+      NotReadableError:'Mikrofonu pašlaik izmanto cita programma (piem., Teams vai Zoom). Aizveriet to un mēģiniet vēlreiz.'};
+    $('#startErr').textContent=(E[n]||'Neizdevās ieslēgt skaņu vai mikrofonu.')+(n&&n!=='Insecure'?' (Kļūda: '+n+(err.message?' — '+err.message:'')+')':'');
+  }
+});
+async function capMaker(){
+  try{
+    const code="class C extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;this.s=0}process(i){const c=i[0]&&i[0][0];if(c){if(this.n===0)this.s=currentFrame;if(this.n+c.length>2048){this.port.postMessage({f:this.s,d:this.b.slice(0,this.n)});this.n=0;this.s=currentFrame}this.b.set(c,this.n);this.n+=c.length;if(this.n>=2048){this.port.postMessage({f:this.s,d:this.b.slice(0,this.n)});this.n=0}}return true}}registerProcessor('cap',C)";
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'application/javascript'})));
+    return cb=>{const n=new AudioWorkletNode(ctx,'cap',{outputChannelCount:[1]});n.port.onmessage=e=>cb(e.data);return n};
+  }catch(e){
+    return cb=>{const n=ctx.createScriptProcessor(2048,1,1);n.onaudioprocess=e=>{cb({f:Math.round(e.playbackTime*sr)-2048,d:e.inputBuffer.getChannelData(0).slice()})};return n};
+  }
+}
+async function openMic(){
+  if(micStream)micStream.getTracks().forEach(t=>t.stop());
+  if(micSrc)micSrc.disconnect();
+  micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:S.aec,noiseSuppression:false,autoGainControl:false}});
+  micSrc=ctx.createMediaStreamSource(micStream);micSrc.connect(micGain);
+}
+
+/* --- capture --- */
+function copy(j,m){const a=m.f,b=a+m.d.length,s=Math.max(a,j.startF),e=Math.min(b,j.endF);
+  if(e>s)j.data.set(m.d.subarray(s-a,e-a),s-j.startF);if(b>=j.endF)j.done=true}
+function onMic(m){
+  if(job){copy(job,m);if(job.done)finishRec()}
+  if(calib){copy(calib,m);if(calib.done)finishCal()}
+}
+function finishRec(){
+  const j=job;job=null;const t=T[j.i],d=j.data,n=d.length,f=Math.min(128,n>>3);
+  for(let k=0;k<f;k++){d[k]*=k/f;d[n-1-k]*=k/f}
+  hist.push({i:j.i,buf:t.buf,muted:t.muted});
+  const ab=ctx.createBuffer(1,n,sr);ab.copyToChannel(d,0);
+  t.buf=ab;t.muted=false;startTrack(t);draw();
+}
+
+/* --- transport --- */
+function nextBoundary(x){return S.t0+Math.ceil((x-S.t0)/L()-1e-9)*L()}
+function startTrack(t,when){
+  stopTrack(t);if(!t.buf||!S.running)return;
+  const w=Math.max(when||0,ctx.currentTime+0.03,S.t0),Ls=t.buf.duration;
+  const off=(((w-S.t0)%Ls)+Ls)%Ls;
+  t.gain=ctx.createGain();t.gain.gain.value=t.muted?0:1;t.gain.connect(master);
+  const s=ctx.createBufferSource();s.buffer=t.buf;s.loop=true;s.connect(t.gain);s.start(w,off);t.src=s;
+}
+function stopTrack(t){if(t.src){try{t.src.stop()}catch(e){}t.src.disconnect();t.src=null}if(t.gain){t.gain.disconnect();t.gain=null}}
+function play(countIn){
+  const b=beat();S.t0=ctx.currentTime+0.12+(countIn?4*b:0);S.running=true;
+  S.nextBeat=S.t0-(countIn?4*b:0);S.beatN=countIn?-4:0;
+  T.forEach(t=>startTrack(t,S.t0));draw();
+}
+function stop(){S.running=false;T.forEach(stopTrack);job=null;draw()}
+function togglePlay(){if(!ctx)return;S.running?stop():play(false)}
+function click(t,acc,vol){
+  const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=acc?1600:1000;
+  g.gain.setValueAtTime(vol||0.4,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.05);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.06);
+}
+function sched(){
+  if(!S.running)return;const b=beat(),ahead=ctx.currentTime+0.15;
+  while(S.nextBeat<ahead){
+    const n=S.beatN,t=S.nextBeat,pre=job&&t>=job.b-4*b-1e-4&&t<job.b-1e-4;
+    if(S.metro==='always'||(S.metro==='count'&&(n<0||pre)))click(t,((n%4)+4)%4===0);
+    S.nextBeat+=b;S.beatN++;
+  }
+}
+function tap(i){
+  if(!ctx)return;const t=T[i];
+  if(job){if(job.i===i&&ctx.currentTime<job.b){job=null;msg('Ieraksts atcelts.');draw()}return}
+  if(t.buf){t.muted=!t.muted;if(t.gain)t.gain.gain.setTargetAtTime(t.muted?0:1,ctx.currentTime,0.015);draw();return}
+  if(calib)return;
+  if(!S.running)play(true);
+  const st=ctx.currentTime<S.t0?S.t0:nextBoundary(ctx.currentTime+4*beat()-0.05);
+  const sF=Math.round(st*sr)+Math.round(S.latMs/1000*sr);
+  job={i,b:st,startF:sF,endF:sF+loopF(),data:new Float32Array(loopF()),done:false};
+  msg('');draw();
+}
+
+/* --- calibration --- */
+function calibrate(){
+  if(!ctx||job||calib)return;if(S.running)stop();
+  const t0=ctx.currentTime+0.6,gap=1,N=5,times=[];
+  for(let k=0;k<N;k++){const t=t0+k*gap;times.push(t);click(t,true,0.9)}
+  const sF=Math.round(t0*sr),eF=sF+Math.round((N*gap+0.5)*sr);
+  calib={startF:sF,endF:eF,data:new Float32Array(eF-sF),times,done:false};
+  msg('Kalibrē… lūdzu, klusums!');
+}
+function finishCal(){
+  const c=calib;calib=null;const res=[];
+  for(const t of c.times){const a=Math.round(t*sr)-c.startF,b=Math.min(c.data.length,a+Math.round(0.8*sr));let mx=0;
+    for(let k=a;k<b;k++)mx=Math.max(mx,Math.abs(c.data[k]));if(mx<0.02)continue;
+    const th=mx*0.35;for(let k=a;k<b;k++)if(Math.abs(c.data[k])>=th){res.push(k-a);break}}
+  if(res.length<3){S.latMs=S.latMs||0;msg('Neizdevās sadzirdēt klikšķus. Pagrieziet skaļumu lielāku, pārbaudiet mikrofonu un mēģiniet vēlreiz.');return}
+  res.sort((x,y)=>x-y);S.latMs=Math.round(res[res.length>>1]/sr*1000);S.latGuess=false;store.set('latMs',S.latMs);
+  msg('Aizkave izmērīta: '+S.latMs+' ms. Gatavs!');draw();
+}
+
+/* --- song recording --- */
+function songToggle(){
+  if(!ctx)return;
+  if(!song||song.endF){song={chunks:[],startF:Math.round(ctx.currentTime*sr),t:ctx.currentTime};if(!S.running&&T.some(t=>t.buf))play(false)}
+  else{const s=song;s.endF=Math.round(ctx.currentTime*sr);setTimeout(()=>{if(song===s)song=null;finishSong(s)},250)}
+  draw();
+}
+function finishSong(s){
+  const n=s.endF-s.startF;if(n<sr/2)return;const out=new Float32Array(n);let pk=0;
+  for(const c of s.chunks){const o=c.f-s.startF;for(let k=0;k<c.d.length;k++){const p=o+k;if(p>=0&&p<n)out[p]=c.d[k]}}
+  for(let k=0;k<n;k++)pk=Math.max(pk,Math.abs(out[k]));if(pk>0.95)for(let k=0;k<n;k++)out[k]*=0.95/pk;
+  const url=URL.createObjectURL(wav(out)),d=new Date(),p=x=>String(x).padStart(2,'0');
+  const fn=`kopdziesma-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.wav`;
+  const li=document.createElement('li'),b=document.createElement('b'),au=document.createElement('audio'),a=document.createElement('a');
+  b.textContent=`${p(d.getHours())}:${p(d.getMinutes())} · ${fmt(n/sr)}`;au.controls=true;au.src=url;a.href=url;a.download=fn;a.textContent='Lejupielādēt WAV';
+  li.append(b,au,a);$('#recList').prepend(li);$('#recs').hidden=false;msg('Dziesma ierakstīta! Atradīsiet to lapas apakšā.');
+}
+function wav(d){const n=d.length,buf=new ArrayBuffer(44+n*2),v=new DataView(buf),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}
+  return new Blob([buf],{type:'audio/wav'})}
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+/* --- drawing --- */
+function stateOf(i){const t=T[i],now=ctx?ctx.currentTime:0;
+  if(job&&job.i===i)return now<job.b?'armed':now<job.b+L()?'rec':'proc';
+  return !t.buf?'empty':t.muted?'muted':'play'}
+function draw(){
+  const locked=T.some(t=>t.buf)||!!job;
+  ['#bpm','#bm','#bp'].forEach(s=>$(s).disabled=locked);
+  document.querySelectorAll('#bars button').forEach(b=>{b.disabled=locked;b.classList.toggle('sel',+b.dataset.v===S.bars)});
+  $('#lockHint').style.visibility=locked?'visible':'hidden';
+  $('#lat').value=S.latMs??'';
+  $('#play').textContent=S.running?'■ Apturēt':'▶ Atskaņot';
+  $('#beats').innerHTML=Array.from({length:S.bars*4},(_,k)=>`<i class="${k%4===0?'bar':''}"></i>`).join('');
+}
+const TXT={empty:'Spied, lai ierakstītu',armed:'Gatavojamies…',rec:'● Ieraksta!',proc:'Apstrādā…',play:'Skan · spied, lai izslēgtu',muted:'Izslēgts · spied, lai ieslēgtu'};
+let lastBeat=-1;
+function frame(){
+  requestAnimationFrame(frame);const now=ctx.currentTime-Math.max(0,(S.latMs-30)/1000),b=beat(),Ls=L();
+  const pos=now-S.t0,dots=$('#beats').children;
+  const cur=S.running&&pos>=0?Math.floor((pos%Ls)/b):-1;
+  if(cur!==lastBeat){if(dots[lastBeat])dots[lastBeat].classList.remove('on');if(dots[cur])dots[cur].classList.add('on');lastBeat=cur}
+  T.forEach((t,i)=>{const s=stateOf(i),el=tiles[i];if(el.dataset.s!==s){el.dataset.s=s;el.className='tile '+s}
+    let txt=TXT[s],p=0;
+    if(s==='armed'){const left=Math.ceil((job.b-now)/b);txt=left>4?'Gaidām takts sākumu…':'Gatavojamies… '+left}
+    if(s==='rec')p=(now-job.b)/Ls;
+    if((s==='play'||s==='muted')&&S.running&&pos>=0)p=(pos%Ls)/Ls;
+    const st=$('#st'+i);if(st.textContent!==txt)st.textContent=txt;$('#pb'+i).style.width=(p*100).toFixed(1)+'%'});
+  const cd=$('#cd');
+  if(job&&now<job.b&&job.b-now<=4*b){const left=Math.ceil((job.b-now)/b);cd.style.display='grid';$('#cdN').textContent=left;$('#cdT').textContent=T[job.i].name;cd.firstElementChild.style.color=T[job.i].col}
+  else cd.style.display='none';
+  const sb=$('#songBtn'),on=song&&!song.endF;sb.classList.toggle('on',!!on);
+  const sTxt=on?'■ Beigt ierakstu '+fmt(now-song.t):'● Ierakstīt dziesmu';if(sb.textContent!==sTxt)sb.textContent=sTxt;
+  if(analyser){const a=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(a);let pk=0;for(const x of a)pk=Math.max(pk,Math.abs(x));
+    const m=$('#meter i');m.style.width=Math.min(100,pk*100)+'%';m.style.background=pk>0.95?'#ff3b3b':'#3ddc97'}
+}
+draw();
+}
+</script>
+</body>
+</html>
